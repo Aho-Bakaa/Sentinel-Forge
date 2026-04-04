@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from urllib.parse import urlparse
 
 from agents.agent05_http_probe import run_http_probe
@@ -12,7 +13,7 @@ from agents.agent5_summarizer import run_summarizer_agent
 from agents.agent_visual_analysis import run_visual_analysis_agent
 from core.browser import BrowserSession
 from core.config import settings
-from core.visual_analysis import build_structural_visual_fallback
+from core.visual_analysis import build_structural_visual_fallback, finalize_visual_output
 from payloads import get_payload
 from schemas.agent05_schemas import HttpProbeInput
 from schemas.agent0_schemas import DomainIntelInput
@@ -143,6 +144,7 @@ async def _run_inline_visual_analysis(
     cleaned_html: str,
     screenshot_b64: str,
 ) -> VisualAnalysisOutput:
+    started_at = time.perf_counter()
     try:
         result = await asyncio.wait_for(
             run_visual_analysis_agent(
@@ -157,35 +159,49 @@ async def _run_inline_visual_analysis(
             timeout=settings.inline_visual_timeout_seconds,
         )
         if result.error:
-            return build_structural_visual_fallback(
+            result = build_structural_visual_fallback(
                 target_url=target_url,
                 final_url=final_url,
                 page_title=page_title,
                 cleaned_html=cleaned_html,
                 reason=result.error,
+                error=result.error,
             )
-        return result
+        return finalize_visual_output(
+            result,
+            processing_time_ms=int((time.perf_counter() - started_at) * 1000),
+        )
     except asyncio.TimeoutError:
         logger.warning(
             "Inline visual analysis timed out after %.1fs for %s",
             settings.inline_visual_timeout_seconds,
             target_url,
         )
-        return build_structural_visual_fallback(
+        result = build_structural_visual_fallback(
             target_url=target_url,
             final_url=final_url,
             page_title=page_title,
             cleaned_html=cleaned_html,
             reason=f"Visual analysis exceeded {settings.inline_visual_timeout_seconds}s timeout.",
+            error=f"Visual analysis exceeded {settings.inline_visual_timeout_seconds}s timeout.",
+        )
+        return finalize_visual_output(
+            result,
+            processing_time_ms=int((time.perf_counter() - started_at) * 1000),
         )
     except Exception as exc:
         logger.exception("Inline visual analysis failed for %s: %s", target_url, exc)
-        return build_structural_visual_fallback(
+        result = build_structural_visual_fallback(
             target_url=target_url,
             final_url=final_url,
             page_title=page_title,
             cleaned_html=cleaned_html,
             reason=f"Visual analysis error: {exc}",
+            error=f"Visual analysis error: {exc}",
+        )
+        return finalize_visual_output(
+            result,
+            processing_time_ms=int((time.perf_counter() - started_at) * 1000),
         )
 
 

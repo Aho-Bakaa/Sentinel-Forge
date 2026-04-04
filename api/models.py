@@ -1,10 +1,10 @@
 from typing import Optional
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, HttpUrl
 
 from schemas.shared import ScanMode
 from schemas.agent5_schemas import SummarizerOutput
-from schemas.visual_analysis_schemas import DetectedCaptcha, DetectedForm, SecurityElement
+from schemas.visual_analysis_schemas import VisualAnalysisOutput
 
 
 class ScanRequest(BaseModel):
@@ -30,17 +30,5 @@ class VisualAnalysisRequest(BaseModel):
     target_url: HttpUrl
 
 
-class VisualAnalysisResponse(BaseModel):
+class VisualAnalysisResponse(VisualAnalysisOutput):
     target_url: HttpUrl
-    final_url: str
-    page_title: Optional[str] = None
-    status: str
-    screenshot_mode: str = "full_page"
-    forms_detected: int = 0
-    forms: list[DetectedForm] = Field(default_factory=list)
-    captcha_present: bool = False
-    captchas: list[DetectedCaptcha] = Field(default_factory=list)
-    security_elements: list[SecurityElement] = Field(default_factory=list)
-    summary: str = ""
-    processing_time_ms: Optional[int] = None
-    error: Optional[str] = None

@@ -41,6 +41,7 @@ async def run_visual_analysis(target_url: str) -> VisualAnalysisOutput:
             final_url=final_url,
             page_title=page_title,
             cleaned_html=cleaned_html,
+            error=f"Visual analysis exceeded the remaining {round(remaining_seconds, 1)} second budget.",
         )
     else:
         if result.error:
@@ -50,10 +51,13 @@ async def run_visual_analysis(target_url: str) -> VisualAnalysisOutput:
                 page_title=page_title,
                 cleaned_html=cleaned_html,
                 reason=result.error,
+                error=result.error,
             )
 
-    result.processing_time_ms = int((time.perf_counter() - started_at) * 1000)
-    return result
+    return finalize_visual_output(
+        result,
+        processing_time_ms=int((time.perf_counter() - started_at) * 1000),
+    )
 
 
 async def _capture_visual_context(target_url: str) -> tuple[str, str, str | None, str]:
@@ -81,6 +85,7 @@ def build_structural_visual_fallback(
     page_title: str | None,
     cleaned_html: str,
     reason: str = "Returned a partial structural analysis because the full visual model exceeded the time budget.",
+    error: str | None = None,
 ) -> VisualAnalysisOutput:
     text = cleaned_html.lower()
     forms: list[DetectedForm] = []
@@ -152,10 +157,50 @@ def build_structural_visual_fallback(
         target_url=target_url,
         final_url=final_url,
         page_title=page_title,
+        status="partial",
         forms_detected=len(forms),
         forms=forms,
         captcha_present=bool(captchas),
         captchas=captchas,
         security_elements=security_elements,
         summary=reason,
+        error=error,
     )
+
+
+def build_failed_visual_output(
+    target_url: str,
+    final_url: str,
+    summary: str,
+    error: str,
+    page_title: str | None = None,
+) -> VisualAnalysisOutput:
+    return VisualAnalysisOutput(
+        target_url=target_url,
+        final_url=final_url,
+        page_title=page_title,
+        status="failed",
+        summary=summary,
+        error=error,
+    )
+
+
+def finalize_visual_output(
+    result: VisualAnalysisOutput,
+    processing_time_ms: int | None = None,
+) -> VisualAnalysisOutput:
+    status = result.status
+    if status not in {"complete", "partial", "failed"}:
+        status = _derive_visual_status(result)
+    updates = {"status": status}
+    if processing_time_ms is not None:
+        updates["processing_time_ms"] = processing_time_ms
+    return result.model_copy(update=updates)
+
+
+def _derive_visual_status(result: VisualAnalysisOutput) -> str:
+    if result.error and not (result.forms or result.captchas or result.security_elements):
+        return "failed"
+    if result.error or "partial structural" in result.summary.lower():
+        return "partial"
+    return "complete"

@@ -12,7 +12,7 @@ from api.models import (
 )
 from core.config import settings
 from core.pipeline import run_pipeline
-from core.visual_analysis import run_visual_analysis
+from core.visual_analysis import build_failed_visual_output, run_visual_analysis
 
 router = APIRouter()
 
@@ -85,39 +85,23 @@ async def analyze_visual(request: VisualAnalysisRequest) -> VisualAnalysisRespon
             run_visual_analysis(target_url=target_url),
             timeout=settings.scan_timeout_seconds,
         )
-        is_fallback = "partial structural" in result.summary.lower() or bool(result.error)
-        status = "partial" if is_fallback else "complete"
-        return VisualAnalysisResponse(
-            target_url=request.target_url,
-            final_url=result.final_url,
-            page_title=result.page_title,
-            status=status,
-            screenshot_mode=result.screenshot_mode,
-            forms_detected=result.forms_detected,
-            forms=result.forms,
-            captcha_present=result.captcha_present,
-            captchas=result.captchas,
-            security_elements=result.security_elements,
-            summary=result.summary,
-            processing_time_ms=result.processing_time_ms,
-            error=result.error,
-        )
+        return VisualAnalysisResponse.model_validate(result.model_dump(mode="json"))
     except asyncio.TimeoutError:
-        return VisualAnalysisResponse(
-            target_url=request.target_url,
+        result = build_failed_visual_output(
+            target_url=target_url,
             final_url=target_url,
-            status="failed",
             summary="Visual analysis timed out before completion.",
             error=f"Visual analysis exceeded {settings.scan_timeout_seconds} seconds.",
         )
+        return VisualAnalysisResponse.model_validate(result.model_dump(mode="json"))
     except Exception as e:
-        return VisualAnalysisResponse(
-            target_url=request.target_url,
+        result = build_failed_visual_output(
+            target_url=target_url,
             final_url=target_url,
-            status="failed",
             summary="Visual analysis failed before a result could be produced.",
             error=str(e),
         )
+        return VisualAnalysisResponse.model_validate(result.model_dump(mode="json"))
 
 
 async def _execute_scan(scan_id: str, target_url: str, mode) -> None:

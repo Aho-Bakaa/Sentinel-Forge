@@ -46,6 +46,7 @@ class VisualAnalysisOutput(BaseModel):
     target_url: str
     final_url: str
     page_title: Optional[str] = None
+    status: str = "complete"
     screenshot_mode: str = "full_page"
     forms_detected: int = 0
     forms: list[DetectedForm] = Field(default_factory=list)
