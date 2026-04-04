@@ -1,0 +1,22 @@
+.env
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pyc
+*.pyo
+*.pyd
+*.log
+scan_results*.json
+LIVE_*.md
+POST_FIX_REPORT_*.md
+ISSUE_REMEDIATION_PLAN_*.md
+PRODUCTION_ROBUSTNESS_FINDINGS_*.md
+security_scan_pipeline.png
+.claude/
+tests/
+implementation_plan.md
+qa_streamlit.py
+md files/
